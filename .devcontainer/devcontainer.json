@@ -34,7 +34,8 @@
 			"extensions": [
 				"golang.go",
 				"editorconfig.editorconfig",
-				"dbaeumer.vscode-eslint"
+				"dbaeumer.vscode-eslint",
+				"Vue.volar"
 			]
 		}
 	},
