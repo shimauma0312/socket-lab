@@ -11,6 +11,7 @@ import (
 
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/rs/cors"
+	"github.com/shimauma0312/socket-lab/initializer"
 )
 
 var db *sql.DB
@@ -24,52 +25,6 @@ type User struct {
 type LoginRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
-}
-
-func initDB() {
-	var err error
-	// DBファイルが存在しない場合は作成される
-	db, err = sql.Open("sqlite3", "./socket-lab.db")
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	// テーブル作成
-	createTableSQL := `CREATE TABLE IF NOT EXISTS users (
-		"id" integer NOT NULL PRIMARY KEY AUTOINCREMENT,		
-		"username" TEXT,
-		"password" TEXT
-	);`
-
-	_, err = db.Exec(createTableSQL)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	// Seedデータ確認
-	var count int
-	err = db.QueryRow("SELECT COUNT(*) FROM users").Scan(&count)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	if count == 0 {
-		log.Println("Seeding database...")
-		insertUserSQL := `INSERT INTO users (username, password) VALUES (?, ?)`
-		statement, err := db.Prepare(insertUserSQL)
-		if err != nil {
-			log.Fatal(err)
-		}
-		_, err = statement.Exec("admin", "password")
-		if err != nil {
-			log.Fatal(err)
-		}
-		_, err = statement.Exec("user1", "password")
-		if err != nil {
-			log.Fatal(err)
-		}
-		log.Println("Database seeded.")
-	}
 }
 
 func loginHandler(w http.ResponseWriter, r *http.Request) {
@@ -145,7 +100,7 @@ func meHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	initDB()
+	db = initializer.InitDB()
 	defer db.Close()
 
 	mux := http.NewServeMux()
@@ -158,7 +113,7 @@ func main() {
 
 	// CORS設定
 	c := cors.New(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:3000"}, // フロントエンドのURL
+		AllowedOrigins:   []string{"http://localhost:3000", "http://localhost:3001"}, // フロントエンドのURL
 		AllowedMethods:   []string{"GET", "POST", "OPTIONS"},
 		AllowedHeaders:   []string{"Content-Type", "Authorization"},
 		AllowCredentials: true,
