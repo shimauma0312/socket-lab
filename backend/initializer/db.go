@@ -49,6 +49,22 @@ func InitDB() *sql.DB {
 		if err != nil {
 			log.Fatal(err)
 		}
+		_, err = statement.Exec("user2", "password")
+		if err != nil {
+			log.Fatal(err)
+		}
+		_, err = statement.Exec("user3", "password")
+		if err != nil {
+			log.Fatal(err)
+		}
+		_, err = statement.Exec("user4", "password")
+		if err != nil {
+			log.Fatal(err)
+		}
+		_, err = statement.Exec("user5", "password")
+		if err != nil {
+			log.Fatal(err)
+		}
 		log.Println("Database seeded.")
 	}
 

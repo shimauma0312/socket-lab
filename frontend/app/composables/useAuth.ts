@@ -4,15 +4,11 @@ export const useAuth = () => {
 
   const login = async (username: string, password: string) => {
     try {
-      const { data, error } = await useFetch('http://localhost:8080/api/login', {
+      await $fetch('http://localhost:8080/api/login', {
         method: 'POST',
         body: { username, password },
         credentials: 'include', // クッキーを含める
       })
-
-      if (error.value) {
-        throw new Error('Login failed')
-      }
 
       await fetchUser()
       router.push('/')
@@ -24,7 +20,7 @@ export const useAuth = () => {
 
   const logout = async () => {
     try {
-      await useFetch('http://localhost:8080/api/logout', {
+      await $fetch('http://localhost:8080/api/logout', {
         method: 'POST',
         credentials: 'include',
       })
@@ -37,12 +33,12 @@ export const useAuth = () => {
 
   const fetchUser = async () => {
     try {
-      const { data, error } = await useFetch('http://localhost:8080/api/me', {
+      const data = await $fetch('http://localhost:8080/api/me', {
         credentials: 'include',
       })
 
-      if (data.value) {
-        user.value = data.value
+      if (data) {
+        user.value = data
       } else {
         user.value = null
       }

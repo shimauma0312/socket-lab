@@ -12,6 +12,7 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/rs/cors"
 	"github.com/shimauma0312/socket-lab/initializer"
+	"github.com/shimauma0312/socket-lab/ws"
 )
 
 var db *sql.DB
@@ -103,12 +104,18 @@ func main() {
 	db = initializer.InitDB()
 	defer db.Close()
 
+	hub := ws.NewHub()
+	go hub.Run()
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/login", loginHandler)
 	mux.HandleFunc("/api/logout", logoutHandler)
 	mux.HandleFunc("/api/me", meHandler)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "Socket Lab Backend Running")
+	})
+	mux.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
+		ws.ServeWs(hub, w, r, db)
 	})
 
 	// CORS設定

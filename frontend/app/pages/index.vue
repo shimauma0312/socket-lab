@@ -12,7 +12,9 @@
       <div class="card">
         <h3>Socket Chat</h3>
         <p>Real-time chat room using WebSockets.</p>
-        <button disabled>Coming Soon</button>
+        <NuxtLink to="/chat">
+          <button>Enter Chat</button>
+        </NuxtLink>
       </div>
       <div class="card">
         <h3>Game Room</h3>
@@ -34,4 +36,10 @@ definePageMeta({
 })
 
 const { user, logout } = useAuth()
+
+
+function handleChat() {
+  
+}
+
 </script>
