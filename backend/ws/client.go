@@ -3,6 +3,7 @@ package ws
 
 import (
 	"database/sql"
+	"encoding/json"
 	"log"
 	"net/http"
 	"time"
@@ -25,12 +26,21 @@ var upgrader = websocket.Upgrader{
 	},
 }
 
-// Client は個々の接続ユーザー
+type Message struct {
+	Type      string `json:"type"`
+	Content   string `json:"content"`
+	Sender    string `json:"sender"`
+	SenderID  string `json:"sender_id"`
+	CreatedAt int64  `json:"created_at"`
+}
+
+// 個々の接続ユーザー
 type Client struct {
-	Hub    *Hub
-	Conn   *websocket.Conn
-	Send   chan []byte
-	UserID string
+	Hub      *Hub
+	Conn     *websocket.Conn
+	Send     chan []byte
+	UserID   string
+	Username string
 }
 
 // フロントエンドからWS接続が来た時に呼ばれる関数
@@ -44,22 +54,23 @@ func ServeWs(hub *Hub, w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	}
 
 	// DBにそのユーザーがおるか確認
+	var userID int
 	var username string
-	err = db.QueryRow("SELECT username FROM users WHERE id = ?", cookie.Value).Scan(&username)
+	err = db.QueryRow("SELECT id, username FROM users WHERE id = ?", cookie.Value).Scan(&userID, &username)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
 
-	// 2. HTTPをWebSocketにアップグレード
+	// HTTPをWebSocketにアップグレード
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Println(err)
 		return
 	}
 
-	// 3. クライアントを作ってHubに登録
-	client := &Client{Hub: hub, Conn: conn, Send: make(chan []byte, 256), UserID: cookie.Value}
+	// クライアントを作ってHubに登録
+	client := &Client{Hub: hub, Conn: conn, Send: make(chan []byte, 256), UserID: cookie.Value, Username: username}
 	client.Hub.Register <- client
 
 	// 読み書きのループを回す
@@ -78,16 +89,26 @@ func (c *Client) readPump() {
 	c.Conn.SetPongHandler(func(string) error { c.Conn.SetReadDeadline(time.Now().Add(pongWait)); return nil })
 
 	for {
-		_, message, err := c.Conn.ReadMessage()
+		var message Message
+		err := c.Conn.ReadJSON(&message) // データが飛んでくるまでwait
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
 				log.Printf("error: %v", err)
 			}
 			break
 		}
-		// ここで受け取ったメッセージをHubに投げる
-		// 実際はここでJSONパースして、SenderIDを付与したりするんやけど、まずは生データでやる。
-		c.Hub.Broadcast <- message
+		message.Sender = c.Username
+		message.SenderID = c.UserID
+		message.CreatedAt = time.Now().Unix()
+		message.Type = "message"
+
+		bytes, err := json.Marshal(message)
+		if err != nil {
+			log.Printf("error: %v", err)
+			continue
+		}
+
+		c.Hub.Broadcast <- bytes
 	}
 }
 
@@ -116,7 +137,7 @@ func (c *Client) writePump() {
 			if err := w.Close(); err != nil {
 				return
 			}
-		case <-ticker.C:
+		case <-ticker.C: // タイムアウト対策
 			c.Conn.SetWriteDeadline(time.Now().Add(writeWait))
 			if err := c.Conn.WriteMessage(websocket.PingMessage, nil); err != nil {
 				return
