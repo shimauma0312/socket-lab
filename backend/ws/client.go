@@ -35,15 +35,15 @@ type Client struct {
 
 // フロントエンドからWS接続が来た時に呼ばれる関数
 func ServeWs(hub *Hub, w http.ResponseWriter, r *http.Request, db *sql.DB) {
-	// 1. まずCookieからユーザー認証する！
-	// WebSocketのハンドシェイク時にもCookieは送信されるから、それを使うんや。
+	// Cookieからユーザー認証
+	// WebSocketのハンドシェイク時にもCookieは送信される
 	cookie, err := r.Cookie("user_id")
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
 
-	// DBにそのユーザーがおるか確認（念のため）
+	// DBにそのユーザーがおるか確認
 	var username string
 	err = db.QueryRow("SELECT username FROM users WHERE id = ?", cookie.Value).Scan(&username)
 	if err != nil {
@@ -85,8 +85,8 @@ func (c *Client) readPump() {
 			}
 			break
 		}
-		// ここで受け取ったメッセージをHubに投げる！
-		// 実際はここでJSONパースして、SenderIDを付与したりするんやけど、まずは生データで。
+		// ここで受け取ったメッセージをHubに投げる
+		// 実際はここでJSONパースして、SenderIDを付与したりするんやけど、まずは生データでやる。
 		c.Hub.Broadcast <- message
 	}
 }
