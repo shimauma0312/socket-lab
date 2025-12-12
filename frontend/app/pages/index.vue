@@ -16,16 +16,11 @@
           <button>Enter Chat</button>
         </NuxtLink>
       </div>
-      <div class="card">
-        <h3>Game Room</h3>
-        <p>Multiplayer game lobby.</p>
-        <button disabled>Coming Soon</button>
-      </div>
-      <div class="card">
-        <h3>Settings</h3>
-        <p>Manage your profile and preferences.</p>
-        <button class="secondary">Open Settings</button>
-      </div>
+      <!-- <div class="card">
+        <h3></h3>
+        <p></p>
+        <button disabled></button>
+      </div> -->
     </div>
   </div>
 </template>
@@ -36,10 +31,4 @@ definePageMeta({
 })
 
 const { user, logout } = useAuth()
-
-
-function handleChat() {
-  
-}
-
 </script>
