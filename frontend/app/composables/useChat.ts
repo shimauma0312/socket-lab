@@ -3,7 +3,29 @@ export const useChat = () => {
     const messages = ref<any[]>([])
     const isConnected = ref(false)
 
-    const connect = () => {
+    const currentUser = ref<{ id: number, usermame: string } | null>(null)
+
+    const fetchUser = async () => {
+        const { data, error } = await useFetch('http://localhost:8080/api/me', {
+            credentials: 'include'
+        })
+
+        if (data.value) {
+            currentUser.value = data.value as any
+        } else if (error.value) {
+            console.error('ユーザー取得失敗', error.value)
+        }
+    }
+
+    const connect = async () => {
+
+        await fetchUser()
+
+        if (!currentUser.value) {
+            console.warn('ログインしてへん')
+            return
+        }
+
         socket.value = new WebSocket('ws://localhost:8080/ws')
 
         socket.value.onopen = () => {
@@ -21,11 +43,11 @@ export const useChat = () => {
         }
 
         socket.value.onerror = (error) => {
-            console.error('なんかエラー出とるえ', error)
+            console.error('なんかエラー出とえ', error)
         }
     }
 
-    const sendMessage = (content: string , sender: string) => {
+    const sendMessage = (content: string, sender: string) => {
         if (socket.value && socket.value.readyState === WebSocket.OPEN) {
             const msg = {
                 type: 'chat',
@@ -34,7 +56,7 @@ export const useChat = () => {
             }
             socket.value.send(JSON.stringify(msg))
         } else {
-            console.warn('まだつながってへんわ')
+            console.warn('接続されてません')
         }
     }
 
@@ -43,6 +65,7 @@ export const useChat = () => {
         messages,
         connect,
         sendMessage,
-        isConnected
+        isConnected,
+        currentUser
     }
 }
