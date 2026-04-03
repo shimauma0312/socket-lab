@@ -5,11 +5,10 @@
 	"service": "backend",
 	// コンテナ内の作業ディレクトリ。
 	"workspaceFolder": "/workspace",
-
 	// コンテナ作成時追加インストール
 	// ここでNode.jsも入れてターミナルからnpmコマンドなども使えるようにする
 	"features": {
-        "ghcr.io/devcontainers/features/common-utils:2": {
+		"ghcr.io/devcontainers/features/common-utils:2": {
 			"username": "vscode",
 			"uid": "1000",
 			"gid": "1000",
@@ -21,7 +20,6 @@
 		},
 		"ghcr.io/devcontainers/features/git:1": {}
 	},
-
 	"customizations": {
 		"vscode": {
 			"settings": {
@@ -29,6 +27,14 @@
 				"go.useLanguageServer": true,
 				"gopls": {
 					"ui.semanticTokens": true
+				},
+				"workbench.colorCustomizations": {
+					"titleBar.activeBackground": "#cc0000",
+					"titleBar.activeForeground": "#ffffff",
+					"titleBar.inactiveBackground": "#990000",
+					"titleBar.inactiveForeground": "#cccccc",
+					"statusBar.background": "#cc0000",
+					"statusBar.foreground": "#ffffff"
 				}
 			},
 			"extensions": [
@@ -36,12 +42,10 @@
 				"editorconfig.editorconfig",
 				"dbaeumer.vscode-eslint",
 				"Vue.volar"
-			]
+			],
 		}
 	},
-
 	"postCreateCommand": "go mod download && cd frontend && npm install",
-
 	// 接続ユーザー
 	"remoteUser": "root"
 }
