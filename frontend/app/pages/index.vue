@@ -1,7 +1,7 @@
 <template>
   <div class="container">
     <div class="card">
-      <div style="display: flex; justify-content: space-between; align-items: center;">
+      <div style="gap: 18px; display: flex; justify-content: space-between; align-items: center;">
         <h1>Welcome, {{ user?.username }}!</h1>
         <button class="secondary" @click="logout" style="width: auto;">Logout</button>
       </div>
