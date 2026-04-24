@@ -12,20 +12,21 @@ import (
 )
 
 const (
-	writeWait      = 10 * time.Second
-	pongWait       = 60 * time.Second
-	pingPeriod     = (pongWait * 9) / 10
-	maxMessageSize = 512
+	writeWait      = 10 * time.Second    // クライアントへのメッセージ送信時やPing送信時の書き込みタイムアウト
+	pongWait       = 60 * time.Second    // クライアントからのPong応答を待つ最長時間
+	pingPeriod     = (pongWait * 9) / 10 // Pingを送信する間隔
+	maxMessageSize = 512                 // クライアントから受け取るメッセージの最大サイズ
 )
 
-var upgrader = websocket.Upgrader{
-	ReadBufferSize:  1024,
-	WriteBufferSize: 1024,
-	CheckOrigin: func(r *http.Request) bool {
+var wsUpgrader = websocket.Upgrader{
+	ReadBufferSize:  1024,                         // クライアントからのメッセージを読み取るバッファサイズ
+	WriteBufferSize: 1024,                         // クライアントへのメッセージを書き込むバッファサイズ
+	CheckOrigin: func(r *http.Request) bool {      // クロスオリジンリクエスト許可
 		return true
 	},
 }
 
+// メッセージ構造体
 type Message struct {
 	Type      string `json:"type"`
 	Content   string `json:"content"`
@@ -34,16 +35,16 @@ type Message struct {
 	CreatedAt int64  `json:"created_at"`
 }
 
-// 個々の接続ユーザー
+// 接続ユーザー構造体
 type Client struct {
-	Hub      *Hub
+	BelongsToHub      *Hub
 	Conn     *websocket.Conn
 	Send     chan []byte
 	UserID   string
 	Username string
 }
 
-// フロントエンドからWS接続が来た時に呼ばれる関数
+// WS接続を処理するハンドラー
 func ServeWs(hub *Hub, w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	// Cookieからユーザー認証
 	// WebSocketのハンドシェイク時にもCookieは送信される
@@ -62,26 +63,26 @@ func ServeWs(hub *Hub, w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		return
 	}
 
-	// HTTPをWebSocketにアップグレード
-	conn, err := upgrader.Upgrade(w, r, nil)
+	// HTTPをWebSocket化
+	conn, err := wsUpgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Println(err)
 		return
 	}
 
 	// クライアントを作ってHubに登録
-	client := &Client{Hub: hub, Conn: conn, Send: make(chan []byte, 256), UserID: cookie.Value, Username: username}
-	client.Hub.Register <- client
+	client := &Client{BelongsToHub: hub, Conn: conn, Send: make(chan []byte, 256), UserID: cookie.Value, Username: username}
+	client.BelongsToHub.Register <- client
 
 	// 読み書きのループを回す
 	go client.writePump()
 	go client.readPump()
 }
 
-// クライアントからメッセージを読み込むループ
+// メッセージを読み込むループ
 func (c *Client) readPump() {
 	defer func() {
-		c.Hub.Unregister <- c
+		c.BelongsToHub.Unregister <- c
 		c.Conn.Close()
 	}()
 	c.Conn.SetReadLimit(maxMessageSize)
@@ -108,11 +109,11 @@ func (c *Client) readPump() {
 			continue
 		}
 
-		c.Hub.Broadcast <- bytes
+		c.BelongsToHub.Broadcast <- bytes
 	}
 }
 
-// クライアントへメッセージを書き込むループ
+// メッセージを書き込むループ
 func (c *Client) writePump() {
 	ticker := time.NewTicker(pingPeriod)
 	defer func() {
