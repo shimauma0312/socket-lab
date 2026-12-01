@@ -120,7 +120,7 @@ func main() {
 
 	// CORS設定
 	c := cors.New(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:3000", "http://localhost:3001"}, // フロントエンドのURL
+		AllowedOrigins:   []string{"http://localhost:13000", "http://localhost:3001"}, // フロントエンドのURL
 		AllowedMethods:   []string{"GET", "POST", "OPTIONS"},
 		AllowedHeaders:   []string{"Content-Type", "Authorization"},
 		AllowCredentials: true,

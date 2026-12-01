@@ -6,7 +6,7 @@ services:
       dockerfile: Dockerfile
     container_name: socket-backend
     ports:
-      - "8080:8080"
+      - "18080:8080"
     volumes:
       - .:/workspace:cached
       - ./backend:/app 
@@ -20,7 +20,7 @@ services:
       dockerfile: Dockerfile
     container_name: socket-frontend
     ports:
-      - "3000:3000"
+      - "13000:3000"
     volumes:
       - ./frontend:/app
       - /app/node_modules

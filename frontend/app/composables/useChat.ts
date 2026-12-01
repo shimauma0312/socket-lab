@@ -6,7 +6,7 @@ export const useChat = () => {
     const currentUser = ref<{ id: number, usermame: string } | null>(null)
 
     const fetchUser = async () => {
-        const { data, error } = await useFetch('http://localhost:8080/api/me', {
+        const { data, error } = await useFetch('http://localhost:18080/api/me', {
             credentials: 'include'
         })
 
@@ -26,7 +26,7 @@ export const useChat = () => {
             return
         }
 
-        socket.value = new WebSocket('ws://localhost:8080/ws')
+        socket.value = new WebSocket('ws://localhost:18080/ws')
 
         socket.value.onopen = () => {
             isConnected.value = true
