@@ -16,6 +16,13 @@
           <button>Enter Chat</button>
         </NuxtLink>
       </div>
+      <div class="card">
+        <h3>Live Logs</h3>
+        <p>Real-time application logs.</p>
+        <NuxtLink to="/logs">
+          <button>Open Logs</button>
+        </NuxtLink>
+      </div>
       <!-- <div class="card">
         <h3></h3>
         <p></p>
