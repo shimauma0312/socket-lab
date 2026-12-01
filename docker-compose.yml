@@ -26,7 +26,9 @@ services:
       - /app/node_modules
     environment:
       - TZ=Asia/Tokyo
-      # Nuxt -> Goへのプロキシのせってい
-      - NUXT_PUBLIC_API_BASE=http://backend:8080
+      # ブラウザ -> Go
+      - NUXT_PUBLIC_API_BASE=http://localhost:18080
+      # Nuxt(SSR) -> Go
+      - NUXT_API_BASE_INTERNAL=http://backend:8080
     depends_on:
       - backend

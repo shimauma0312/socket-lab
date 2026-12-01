@@ -26,6 +26,8 @@
 </template>
 
 <script setup lang="ts">
+import { useAuth } from '~/contexts/identity/presentation/useAuth'
+
 definePageMeta({
   middleware: 'auth'
 })
