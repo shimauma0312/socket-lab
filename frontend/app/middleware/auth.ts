@@ -1,3 +1,5 @@
+import { useAuth } from '~/contexts/identity/presentation/useAuth'
+
 export default defineNuxtRouteMiddleware(async (to, from) => {
   const { user, fetchUser } = useAuth()
 

@@ -16,6 +16,13 @@
           <button>Enter Chat</button>
         </NuxtLink>
       </div>
+      <div class="card">
+        <h3>Live Logs</h3>
+        <p>Real-time application logs.</p>
+        <NuxtLink to="/logs">
+          <button>Open Logs</button>
+        </NuxtLink>
+      </div>
       <!-- <div class="card">
         <h3></h3>
         <p></p>
@@ -26,6 +33,8 @@
 </template>
 
 <script setup lang="ts">
+import { useAuth } from '~/contexts/identity/presentation/useAuth'
+
 definePageMeta({
   middleware: 'auth'
 })

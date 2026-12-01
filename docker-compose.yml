@@ -6,12 +6,14 @@ services:
       dockerfile: Dockerfile
     container_name: socket-backend
     ports:
-      - "8080:8080"
+      - "18080:8080"
     volumes:
       - .:/workspace:cached
       - ./backend:/app 
     environment:
       - TZ=Asia/Tokyo
+      # ログ送信用のトークン(開発用の初期値。環境変数で上書きする)
+      - LOG_INGEST_TOKEN=${LOG_INGEST_TOKEN:-dev-log-token}
 
   # Nuxt
   frontend:
@@ -20,13 +22,15 @@ services:
       dockerfile: Dockerfile
     container_name: socket-frontend
     ports:
-      - "3000:3000"
+      - "13000:3000"
     volumes:
       - ./frontend:/app
       - /app/node_modules
     environment:
       - TZ=Asia/Tokyo
-      # Nuxt -> Goへのプロキシのせってい
-      - NUXT_PUBLIC_API_BASE=http://backend:8080
+      # ブラウザ -> Go
+      - NUXT_PUBLIC_API_BASE=http://localhost:18080
+      # Nuxt(SSR) -> Go
+      - NUXT_API_BASE_INTERNAL=http://backend:8080
     depends_on:
       - backend

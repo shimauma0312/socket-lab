@@ -11,7 +11,10 @@ import (
 
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/rs/cors"
+	"github.com/shimauma0312/socket-lab/chat"
 	"github.com/shimauma0312/socket-lab/initializer"
+	"github.com/shimauma0312/socket-lab/logger/applog"
+	"github.com/shimauma0312/socket-lab/logger/loggen"
 	"github.com/shimauma0312/socket-lab/ws"
 )
 
@@ -82,15 +85,30 @@ func logoutHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]string{"message": "Logout successful"})
 }
 
-func meHandler(w http.ResponseWriter, r *http.Request) {
+// currentUser はCookieからログイン中のユーザーを取得する
+func currentUser(r *http.Request) (User, error) {
+	var user User
 	cookie, err := r.Cookie("user_id")
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
+		return user, err
 	}
-
-	var user User
 	err = db.QueryRow("SELECT id, username FROM users WHERE id = ?", cookie.Value).Scan(&user.ID, &user.Username)
+	return user, err
+}
+
+// requireLogin はログイン中のユーザーだけを通す
+func requireLogin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := currentUser(r); err != nil {
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func meHandler(w http.ResponseWriter, r *http.Request) {
+	user, err := currentUser(r)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -104,23 +122,45 @@ func main() {
 	db = initializer.InitDB()
 	defer db.Close()
 
-	hub := ws.NewHub()
-	go hub.Run()
+	// Hubはドメインごとに分ける(配信が混ざらないように)
+	chatHub := ws.NewHub()
+	go chatHub.Run()
+	logHub := ws.NewHub()
+	go logHub.Run()
+
+	// ログはユーザー情報などとは別のDBに保存する
+	logStore, err := applog.OpenStore("./logs.db")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer logStore.Close()
+
+	logRecorder := applog.NewRecorder(logStore, logHub)
+
+	logToken := os.Getenv("LOG_INGEST_TOKEN")
+	if logToken == "" {
+		log.Println("LOG_INGEST_TOKENが未設定のため、/api/logsはすべて拒否します")
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/login", loginHandler)
 	mux.HandleFunc("/api/logout", logoutHandler)
 	mux.HandleFunc("/api/me", meHandler)
+	mux.Handle("/api/logs", applog.NewIngest(logRecorder, logToken))
+	mux.Handle("/api/loggen/", requireLogin(loggen.NewHandler(loggen.New(logRecorder.Record))))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "Socket Lab Backend Running")
 	})
-	mux.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
-		ws.ServeWs(hub, w, r, db)
+	mux.HandleFunc("/ws/chat", func(w http.ResponseWriter, r *http.Request) {
+		ws.ServeWs(chatHub, chat.HandleMessage, w, r, db)
+	})
+	mux.HandleFunc("/ws/logs", func(w http.ResponseWriter, r *http.Request) {
+		ws.ServeWs(logHub, applog.IgnoreMessage, w, r, db)
 	})
 
 	// CORS設定
 	c := cors.New(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:3000", "http://localhost:3001"}, // フロントエンドのURL
+		AllowedOrigins:   []string{"http://localhost:13000", "http://localhost:3001"}, // フロントエンドのURL
 		AllowedMethods:   []string{"GET", "POST", "OPTIONS"},
 		AllowedHeaders:   []string{"Content-Type", "Authorization"},
 		AllowCredentials: true,
