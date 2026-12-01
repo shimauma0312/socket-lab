@@ -12,6 +12,8 @@ services:
       - ./backend:/app 
     environment:
       - TZ=Asia/Tokyo
+      # ログ送信用のトークン(開発用の初期値。環境変数で上書きする)
+      - LOG_INGEST_TOKEN=${LOG_INGEST_TOKEN:-dev-log-token}
 
   # Nuxt
   frontend:
