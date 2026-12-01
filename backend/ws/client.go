@@ -3,7 +3,6 @@ package ws
 
 import (
 	"database/sql"
-	"encoding/json"
 	"log"
 	"net/http"
 	"time"
@@ -26,26 +25,21 @@ var wsUpgrader = websocket.Upgrader{
 	},
 }
 
-// メッセージ構造体
-type Message struct {
-	Type      string `json:"type"`
-	Content   string `json:"content"`
-	Sender    string `json:"sender"`
-	SenderID  string `json:"sender_id"`
-	CreatedAt int64  `json:"created_at"`
-}
+// MessageHandler は受信データの処理。中身の解釈は各ドメイン(chatなど)が担当する
+type MessageHandler func(c *Client, raw []byte) error
 
 // 接続ユーザー構造体
 type Client struct {
-	BelongsToHub      *Hub
-	Conn     *websocket.Conn
-	Send     chan []byte
-	UserID   string
-	Username string
+	BelongsToHub *Hub
+	Conn         *websocket.Conn
+	Send         chan []byte
+	UserID       string
+	Username     string
+	onMessage    MessageHandler
 }
 
 // WS接続を処理するハンドラー
-func ServeWs(hub *Hub, w http.ResponseWriter, r *http.Request, db *sql.DB) {
+func ServeWs(hub *Hub, onMessage MessageHandler, w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	// Cookieからユーザー認証
 	// WebSocketのハンドシェイク時にもCookieは送信される
 	cookie, err := r.Cookie("user_id")
@@ -71,7 +65,7 @@ func ServeWs(hub *Hub, w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	}
 
 	// クライアントを作ってHubに登録
-	client := &Client{BelongsToHub: hub, Conn: conn, Send: make(chan []byte, 256), UserID: cookie.Value, Username: username}
+	client := &Client{BelongsToHub: hub, Conn: conn, Send: make(chan []byte, 256), UserID: cookie.Value, Username: username, onMessage: onMessage}
 	client.BelongsToHub.Register <- client
 
 	// 読み書きのループを回す
@@ -90,26 +84,17 @@ func (c *Client) readPump() {
 	c.Conn.SetPongHandler(func(string) error { c.Conn.SetReadDeadline(time.Now().Add(pongWait)); return nil })
 
 	for {
-		var message Message
-		err := c.Conn.ReadJSON(&message) // データが飛んでくるまでwait
+		_, raw, err := c.Conn.ReadMessage() // データが飛んでくるまでwait
 		if err != nil {
-			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
+			if websocket.IsUnexpectedCloseError(err, websocket.CloseNormalClosure, websocket.CloseNoStatusReceived, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
 				log.Printf("error: %v", err)
 			}
 			break
 		}
-		message.Sender = c.Username
-		message.SenderID = c.UserID
-		message.CreatedAt = time.Now().Unix()
-		message.Type = "message"
 
-		bytes, err := json.Marshal(message)
-		if err != nil {
+		if err := c.onMessage(c, raw); err != nil {
 			log.Printf("error: %v", err)
-			continue
 		}
-
-		c.BelongsToHub.Broadcast <- bytes
 	}
 }
 
